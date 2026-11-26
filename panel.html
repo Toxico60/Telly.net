@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Control - Telly</title>
+    <link href="https://fonts.googleapis.com/css2?family=Coiny&family=Comfortaa:wght@400;600;700&display=swap" rel="stylesheet">
+    <script>
+        // Si no hay sesión activa, redirige a cuenta.html
+        if (!localStorage.getItem('telly_sesion')) {
+            window.location.href = 'cuenta.html';
+        }
+    </script>
+    <style>
+        :root {
+            --bg-dark: #2E3F55;
+            --accent-blue: #C6D9E4;
+            --card-blue: #4F7C8C;
+            --text-light: #F1ECE6;
+            --font-title: 'Coiny', cursive;
+            --font-body: 'Comfortaa', sans-serif;
+            --bg-panel: #EAEFF2;
+            --success-green: #3A8E6B;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: var(--font-body); background-color: var(--bg-panel); color: var(--bg-dark); line-height: 1.5; }
+        h1, h2, h3 { font-family: var(--font-title); font-weight: normal; }
+
+        /* --- Barra Superior Móvil (Oculta en escritorio) --- */
+        .mobile-topbar {
+            display: none;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            padding: 14px 20px;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        .mobile-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text-light); }
+        .mobile-logo span { font-family: var(--font-title); font-size: 22px; letter-spacing: 2px; }
+        .menu-toggle { background: none; border: none; color: var(--text-light); font-size: 28px; cursor: pointer; line-height: 1; padding: 4px; }
+        .sidebar-overlay { display: none; }
+        .sidebar-close { display: none; }
+
+        .dashboard-layout { display: flex; min-height: 100vh; }
+
+        /* --- Barra Lateral (Sidebar) --- */
+        .sidebar {
+            width: 280px;
+            background-color: #FFFFFF;
+            padding: 35px 20px;
+            border-right: 1px solid rgba(0,0,0,0.06);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+        
+        .profile-section { text-align: center; margin-bottom: 35px; }
+        .profile-img { width: 95px; height: 95px; border-radius: 50%; object-fit: cover; border: 4px solid var(--accent-blue); margin-bottom: 12px; background-color: var(--text-light); }
+        .profile-name { font-size: 1.35rem; color: var(--bg-dark); margin-bottom: 4px; word-break: break-word; }
+        .profile-email { font-size: 0.85rem; color: #666; word-break: break-all; }
+
+        .nav-menu { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+        .nav-menu li a {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 18px;
+            color: var(--bg-dark);
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 0.92rem;
+            border-radius: 12px;
+            transition: background 0.2s, color 0.2s;
+            cursor: pointer;
+        }
+        .nav-menu li a:hover, .nav-menu li a.active {
+            background-color: rgba(198, 217, 228, 0.45);
+            color: var(--bg-dark);
+        }
+        .nav-icon { width: 20px; height: 20px; opacity: 0.75; flex-shrink: 0; }
+        .badge-count {
+            margin-left: auto;
+            background-color: var(--card-blue);
+            color: white;
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+        }
+        
+        .logout-btn {
+            margin-top: auto;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 18px;
+            color: #d9534f;
+            background: none;
+            border: none;
+            font-family: var(--font-body);
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            border-radius: 12px;
+            transition: background 0.2s;
+            width: 100%;
+            text-align: left;
+        }
+        .logout-btn:hover { background-color: rgba(217, 83, 79, 0.08); }
+
+        /* --- Área Principal --- */
+        .main-content { flex: 1; padding: 45px 50px; overflow-y: auto; }
+        .main-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 35px; gap: 15px; flex-wrap: wrap; }
+        .main-header h1 { font-size: 2.1rem; }
+        
+        .btn-home {
+            background-color: var(--bg-dark);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.2s;
+        }
+        .btn-home:hover { background-color: var(--card-blue); }
+
+        /* Pestañas (Tabs) */
+        .tab-panel { display: none; animation: fadeIn 0.3s ease; }
+        .tab-panel.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Tarjetas Generales */
+        .card { background-color: #FFFFFF; border-radius: 20px; padding: 28px; margin-bottom: 25px; box-shadow: 0 5px 20px rgba(0,0,0,0.03); }
+        .card h2 { font-size: 1.45rem; margin-bottom: 20px; border-bottom: 2px solid var(--bg-panel); padding-bottom: 12px; }
+        .card-header-flex { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--bg-panel); padding-bottom: 12px; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
+        .card-header-flex h2 { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+
+        .btn-clear-orders {
+            background: none;
+            border: 1px solid #e0b4b4;
+            color: #c94a4a;
+            padding: 6px 14px;
+            border-radius: 14px;
+            font-family: var(--font-body);
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .btn-clear-orders:hover { background-color: #c94a4a; color: white; }
+
+        /* Tarjeta Superior: Estado */
+        .status-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+        .status-info { display: flex; align-items: center; gap: 18px; }
+        .status-icon { width: 54px; height: 54px; background-color: var(--accent-blue); border-radius: 14px; display: flex; justify-content: center; align-items: center; font-size: 26px; flex-shrink: 0; }
+        .status-text h3 { font-family: var(--font-body); font-weight: 700; font-size: 1.1rem; margin-bottom: 4px; }
+        .status-badge { display: inline-block; background-color: #e0f7fa; color: #00796b; padding: 4px 12px; border-radius: 12px; font-size: 0.78rem; font-weight: 700; }
+        
+        .btn-action {
+            background-color: var(--card-blue);
+            color: white;
+            border: none;
+            padding: 11px 24px;
+            border-radius: 20px;
+            font-family: var(--font-title);
+            font-size: 0.98rem;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-action:hover { background-color: var(--bg-dark); transform: translateY(-2px); }
+
+        /* Cuadrícula Inferior */
+        .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+        .mini-card { background-color: #FFFFFF; border-radius: 20px; padding: 25px; box-shadow: 0 5px 20px rgba(0,0,0,0.03); border: 1px solid rgba(0,0,0,0.05); display: flex; flex-direction: column; }
+        .mini-card-icon { font-size: 2rem; margin-bottom: 12px; }
+        .mini-card h3 { font-family: var(--font-body); font-weight: 700; font-size: 1.08rem; margin-bottom: 8px; }
+        .mini-card p { font-size: 0.88rem; color: #666; margin-bottom: 18px; flex-grow: 1; }
+        .link-action { color: var(--card-blue); text-decoration: none; font-weight: 700; font-size: 0.88rem; cursor: pointer; background: none; border: none; padding: 0; text-align: left; font-family: var(--font-body); }
+        .link-action:hover { text-decoration: underline; }
+
+        /* --- Sección Pedidos --- */
+        .orders-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        .stat-box {
+            background: var(--bg-panel);
+            padding: 18px 20px;
+            border-radius: 16px;
+        }
+        .stat-box span { font-size: 0.82rem; color: #555; font-weight: 700; display: block; margin-bottom: 4px; }
+        .stat-box strong { font-family: var(--font-title); font-size: 1.6rem; color: var(--bg-dark); }
+
+        .order-item {
+            border: 1px solid #e3e9ee;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .order-left { display: flex; align-items: center; gap: 16px; }
+        .order-left img { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: var(--text-light); }
+        .order-meta h4 { font-size: 1rem; margin-bottom: 4px; }
+        .order-meta p { font-size: 0.84rem; color: #666; }
+        .delivery-note {
+            display: inline-block;
+            margin-top: 6px;
+            background-color: #fff3e0;
+            color: #b26a00;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 8px;
+        }
+        .order-right { text-align: right; }
+        .order-price { font-weight: 700; font-size: 1.05rem; color: var(--card-blue); margin-bottom: 6px; }
+        .empty-state { text-align: center; padding: 30px 15px; color: #666; }
+
+        /* --- Sección Manual de Usuario --- */
+        .manual-steps { display: flex; flex-direction: column; gap: 18px; }
+        .manual-step {
+            display: flex;
+            gap: 18px;
+            align-items: flex-start;
+            background: var(--bg-panel);
+            padding: 20px;
+            border-radius: 16px;
+        }
+        .step-num {
+            width: 38px;
+            height: 38px;
+            background-color: var(--bg-dark);
+            color: var(--accent-blue);
+            font-family: var(--font-title);
+            font-size: 1.2rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .manual-step h3 { font-family: var(--font-body); font-weight: 700; font-size: 1.05rem; margin-bottom: 6px; }
+        .manual-step p { font-size: 0.88rem; color: #555; }
+
+        /* --- Sección Cuenta (Historial de sesiones) --- */
+        .account-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+        .account-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 18px;
+            background: var(--bg-panel);
+            border-radius: 14px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .current-pill { background: var(--success-green); color: white; font-size: 0.75rem; padding: 4px 10px; border-radius: 12px; font-weight: 700; }
+
+        /* --- Sección Chat de Soporte --- */
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            height: 430px;
+            border: 1px solid #e3e9ee;
+            border-radius: 16px;
+            overflow: hidden;
+            background-color: #fafcfd;
+        }
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .msg {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            font-size: 0.88rem;
+            line-height: 1.45;
+        }
+        .msg.bot {
+            align-self: flex-start;
+            background-color: white;
+            border: 1px solid #e3e9ee;
+            border-bottom-left-radius: 4px;
+        }
+        .msg.user {
+            align-self: flex-end;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            border-bottom-right-radius: 4px;
+        }
+        .chat-quick-replies {
+            display: flex;
+            gap: 8px;
+            padding: 10px 15px;
+            overflow-x: auto;
+            background: white;
+            border-top: 1px solid #eee;
+        }
+        .quick-chip {
+            background: var(--bg-panel);
+            border: none;
+            padding: 7px 13px;
+            border-radius: 16px;
+            font-family: var(--font-body);
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--bg-dark);
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.2s;
+        }
+        .quick-chip:hover { background: var(--accent-blue); }
+        .chat-input-bar {
+            display: flex;
+            padding: 12px;
+            gap: 10px;
+            background: white;
+            border-top: 1px solid #eee;
+        }
+        .chat-input-bar input {
+            flex: 1;
+            padding: 10px 14px;
+            border: 2px solid #e3e9ee;
+            border-radius: 20px;
+            font-family: var(--font-body);
+            font-size: 0.9rem;
+        }
+        .chat-input-bar input:focus { outline: none; border-color: var(--card-blue); }
+        .chat-send-btn {
+            background: var(--card-blue);
+            color: white;
+            border: none;
+            padding: 0 20px;
+            border-radius: 20px;
+            font-family: var(--font-title);
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+        .chat-send-btn:hover { background: var(--bg-dark); }
+
+        /* =========================================
+           RESPONSIVE MÓVIL (DRAWER LATERAL)
+           ========================================= */
+        @media (max-width: 900px) {
+            .mobile-topbar { display: flex; }
+            .dashboard-layout { display: block; }
+
+            .sidebar-overlay {
+                display: block;
+                position: fixed;
+                inset: 0;
+                background-color: rgba(15, 23, 34, 0.65);
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.3s ease;
+                z-index: 1001;
+            }
+            .sidebar-overlay.active { opacity: 1; pointer-events: auto; }
+
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: -300px;
+                width: 280px;
+                height: 100vh;
+                z-index: 1002;
+                transition: left 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+                overflow-y: auto;
+                box-shadow: 10px 0 30px rgba(0, 0, 0, 0.25);
+            }
+            .sidebar.active { left: 0; }
+
+            .sidebar-close {
+                display: block;
+                position: absolute;
+                top: 16px;
+                right: 18px;
+                background: none;
+                border: none;
+                font-size: 26px;
+                color: var(--bg-dark);
+                cursor: pointer;
+            }
+
+            .main-content { padding: 24px 18px 40px; }
+            .main-header h1 { font-size: 1.7rem; }
+            .status-row { flex-direction: column; align-items: flex-start; }
+            .btn-action { width: 100%; text-align: center; }
+            .order-right { text-align: left; width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Barra Superior solo para móviles -->
+    <header class="mobile-topbar">
+        <a href="index.html" class="mobile-logo">
+            <img src="Imagenes/Isotipo Telly.png" alt="Isotipo Telly" style="width: 36px; height: 36px; object-fit: contain;" onerror="this.onerror=null; this.src='Imagenes/Isotipo Telly.jpeg';">
+            <span>TELLY</span>
+        </a>
+        <button class="menu-toggle" id="sidebar-open-btn" aria-label="Abrir menú del panel">☰</button>
+    </header>
+
+    <!-- Fondo oscuro del menú móvil -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <div class="dashboard-layout">
+        
+        <!-- BARRA LATERAL -->
+        <aside class="sidebar" id="sidebar">
+            <button class="sidebar-close" id="sidebar-close-btn" aria-label="Cerrar menú">✕</button>
+
+            <div class="profile-section">
+                <img src="Imagenes/Foto_Perfil.jpg" alt="Foto de Perfil" class="profile-img" onerror="this.src='Imagenes/Isotipo Telly.png';">
+                <h2 class="profile-name" id="sidebar-name">Padre / Madre</h2>
+                <p class="profile-email" id="sidebar-email">usuario@correo.com</p>
+            </div>
+
+            <ul class="nav-menu">
+                <li><a href="#" class="tab-link active" data-tab="tab-vision">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                    Visión general
+                </a></li>
+                <li><a href="#" class="tab-link" data-tab="tab-cuenta">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    Cuenta
+                </a></li>
+                <li><a href="#" class="tab-link" data-tab="tab-pedidos">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+                    Mis Pedidos
+                    <span class="badge-count" id="sidebar-orders-count">0</span>
+                </a></li>
+                <li><a href="#" class="tab-link" data-tab="tab-manual">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                    Manual de Usuario
+                </a></li>
+                <li><a href="#" class="tab-link" data-tab="tab-soporte">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                    Soporte y Chat
+                </a></li>
+            </ul>
+
+            <button type="button" class="logout-btn" id="logout-btn">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                Cerrar sesión
+            </button>
+        </aside>
+
+        <!-- ÁREA PRINCIPAL -->
+        <main class="main-content">
+            <div class="main-header">
+                <h1 id="page-title">Centro de Cuenta</h1>
+                <a href="index.html" class="btn-home">← Ir al sitio web principal</a>
+            </div>
+
+            <!-- ================= PESTAÑA 1: VISIÓN GENERAL ================= -->
+            <div class="tab-panel active" id="tab-vision">
+                <section class="card">
+                    <h2>Estado de tu equipo</h2>
+                    <div class="status-row">
+                        <div class="status-info">
+                            <div class="status-icon">🌙</div>
+                            <div class="status-text">
+                                <h3>Soporte Físico Telly</h3>
+                                <span class="status-badge">Vinculado y Activo</span>
+                                <p style="font-size: 0.85rem; color: #666; margin-top: 5px;">Última sincronización: Hoy a las 20:00</p>
+                            </div>
+                        </div>
+                        <a href="https://www.apple.com/mx/app-store/" target="_blank" rel="noopener noreferrer" class="btn-action">Administrar App</a>
+                    </div>
+                </section>
+
+                <h2 style="font-size: 1.3rem; margin-bottom: 18px; color: var(--bg-dark);">Accesos rápidos</h2>
+                <div class="grid-cards">
+                    <div class="mini-card">
+                        <div class="mini-card-icon">📦</div>
+                        <h3>Mis pedidos</h3>
+                        <p id="quick-order-summary">Aún no tienes pedidos registrados con esta cuenta. Cada Telly se fabrica bajo pedido (entrega en 2 semanas).</p>
+                        <button class="link-action jump-tab" data-target="tab-pedidos">Ver detalles de pedidos →</button>
+                    </div>
+
+                    <div class="mini-card">
+                        <div class="mini-card-icon">📱</div>
+                        <h3>App para Padres</h3>
+                        <p>Descarga la app oficial en tu celular para gestionar horarios y rutinas de sueño desde la App Store.</p>
+                        <a href="https://www.apple.com/mx/app-store/" target="_blank" rel="noopener noreferrer" class="link-action">Ir a la App Store →</a>
+                    </div>
+
+                    <div class="mini-card">
+                        <div class="mini-card-icon">📖</div>
+                        <h3>Manual de Usuario</h3>
+                        <p>Aprende a registrar tu código de empaque, iniciar sesión y vincular tu iPad con Telly.</p>
+                        <button class="link-action jump-tab" data-target="tab-manual">Leer manual en línea →</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= PESTAÑA 2: CUENTA ================= -->
+            <div class="tab-panel" id="tab-cuenta">
+                <section class="card">
+                    <h2>Información de tu cuenta</h2>
+                    <p style="margin-bottom: 10px;"><strong>Usuario actual:</strong> <span id="acc-current-name"></span></p>
+                    <p style="margin-bottom: 10px;"><strong>Correo electrónico:</strong> <span id="acc-current-email"></span></p>
+                    <p style="font-size: 0.85rem; color: #666;">Tu sesión se mantiene guardada automáticamente en este navegador hasta que presiones "Cerrar sesión".</p>
+                </section>
+
+                <section class="card">
+                    <h2>Cuentas que han iniciado sesión aquí</h2>
+                    <ul class="account-list" id="accounts-history-list"></ul>
+                </section>
+            </div>
+
+            <!-- ================= PESTAÑA 3: MIS PEDIDOS ================= -->
+            <div class="tab-panel" id="tab-pedidos">
+                <section class="card">
+                    <div class="card-header-flex">
+                        <h2>Resumen de compras</h2>
+                        <button type="button" class="btn-clear-orders" id="clear-orders-btn" style="display: none;">Limpiar pedidos de esta cuenta</button>
+                    </div>
+
+                    <div class="orders-stats">
+                        <div class="stat-box">
+                            <span>Compras realizadas</span>
+                            <strong id="stat-total-orders">0</strong>
+                        </div>
+                        <div class="stat-box">
+                            <span>Soportes Telly pedidos</span>
+                            <strong id="stat-total-units">0</strong>
+                        </div>
+                        <div class="stat-box">
+                            <span>Tiempo de fabricación</span>
+                            <strong>2 semanas</strong>
+                        </div>
+                    </div>
+
+                    <p style="font-size: 0.88rem; color: #555; margin-bottom: 20px;">
+                        🖨️ <strong>Nota de fabricación:</strong> Cada soporte Telly se imprime en 3D y se ensambla a partir de tu orden, por lo que el tiempo estimado de entrega es de <strong>14 días naturales</strong> desde la fecha de compra.
+                    </p>
+
+                    <div id="orders-list-container"></div>
+                </section>
+            </div>
+
+            <!-- ================= PESTAÑA 4: MANUAL DE USUARIO ================= -->
+            <div class="tab-panel" id="tab-manual">
+                <section class="card">
+                    <h2>Guía de inicio rápido de Telly</h2>
+                    <p style="color: #666; margin-bottom: 25px; font-size: 0.92rem;">Sigue estos 3 pasos sencillos para dejar listo el compañero de noche de tus pequeños.</p>
+
+                    <div class="manual-steps">
+                        <div class="manual-step">
+                            <div class="step-num">1</div>
+                            <div>
+                                <h3>Registra el código de tu empaque</h3>
+                                <p>Al abrir la caja de tu Soporte Telly, encontrarás una tarjeta con tu <strong>código único de producto</strong> (ej. TLY-XXXX). Ingresa ese código en la app para activar la garantía y vincular tu base física a tu cuenta.</p>
+                            </div>
+                        </div>
+
+                        <div class="manual-step">
+                            <div class="step-num">2</div>
+                            <div>
+                                <h3>Inicia sesión en tu celular parental</h3>
+                                <p>Descarga la app desde la <a href="https://www.apple.com/mx/app-store/" target="_blank" rel="noopener noreferrer" style="color: var(--card-blue); font-weight: 700;">App Store</a> e inicia sesión con el mismo correo que usas en este panel. Desde tu teléfono definirás la hora de dormir y la duración de la transición cálida.</p>
+                            </div>
+                        </div>
+
+                        <div class="manual-step">
+                            <div class="step-num">3</div>
+                            <div>
+                                <h3>Configura y desliza el iPad</h3>
+                                <p>Abre la App Infantil en el iPad, escanea el código QR que aparece en tu celular parental para enlazarlos y desliza suavemente el iPad dentro de la base impresa en 3D. ¡Listo para noches sin conflictos!</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ================= PESTAÑA 5: SOPORTE Y CHAT ================= -->
+            <div class="tab-panel" id="tab-soporte">
+                <section class="card">
+                    <h2>Chat de Ayuda Telly</h2>
+                    <p style="color: #666; margin-bottom: 18px; font-size: 0.88rem;">¿Tienes dudas sobre tu pedido, el código del empaque o la app? Escríbenos aquí abajo.</p>
+
+                    <div class="chat-container">
+                        <div class="chat-messages" id="chat-messages">
+                            <div class="msg bot">¡Hola! 👋 Soy el asistente de soporte de Telly. ¿En qué te puedo ayudar hoy?</div>
+                        </div>
+
+                        <div class="chat-quick-replies">
+                            <button type="button" class="quick-chip">¿Cuánto tarda mi pedido?</button>
+                            <button type="button" class="quick-chip">¿Cómo vinculo el iPad?</button>
+                            <button type="button" class="quick-chip">No encuentro mi código</button>
+                            <button type="button" class="quick-chip">Garantía y devoluciones</button>
+                        </div>
+
+                        <form class="chat-input-bar" id="chat-form">
+                            <input type="text" id="chat-input" placeholder="Escribe tu mensaje..." autocomplete="off" required>
+                            <button type="submit" class="chat-send-btn">Enviar</button>
+                        </form>
+                    </div>
+                </section>
+            </div>
+
+        </main>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            /* 1. CARGAR SESIÓN Y GUARDAR HISTORIAL DE CUENTAS */
+            const sesion = JSON.parse(localStorage.getItem('telly_sesion'));
+            if (!sesion) {
+                window.location.href = 'cuenta.html';
+                return;
+            }
+
+            document.getElementById('sidebar-name').textContent = sesion.nombre;
+            document.getElementById('sidebar-email').textContent = sesion.email;
+            document.getElementById('acc-current-name').textContent = sesion.nombre;
+            document.getElementById('acc-current-email').textContent = sesion.email;
+
+            let historial = JSON.parse(localStorage.getItem('telly_historial_cuentas')) || [];
+            const existe = historial.find(u => u.email.toLowerCase() === sesion.email.toLowerCase());
+            if (!existe) {
+                historial.unshift({
+                    nombre: sesion.nombre,
+                    email: sesion.email,
+                    ultimoAcceso: new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })
+                });
+            } else {
+                existe.ultimoAcceso = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+            }
+            localStorage.setItem('telly_historial_cuentas', JSON.stringify(historial));
+
+            const historyList = document.getElementById('accounts-history-list');
+            historyList.innerHTML = historial.map(u => {
+                const esActual = u.email.toLowerCase() === sesion.email.toLowerCase();
+                return `
+                    <li class="account-row">
+                        <div>
+                            <strong>${u.nombre}</strong>
+                            <div style="font-size: 0.84rem; color: #666;">${u.email}</div>
+                        </div>
+                        <div style="text-align: right;">
+                            ${esActual ? '<span class="current-pill">Sesión activa</span>' : `<span style="font-size: 0.8rem; color: #777;">Último acceso: ${u.ultimoAcceso}</span>`}
+                        </div>
+                    </li>
+                `;
+            }).join('');
+
+            /* 2. CERRAR SESIÓN REAL */
+            document.getElementById('logout-btn').addEventListener('click', function() {
+                localStorage.removeItem('telly_sesion');
+                window.location.href = 'cuenta.html';
+            });
+
+            /* 3. MENÚ LATERAL MÓVIL (DRAWER) */
+            const sidebar = document.getElementById('sidebar');
+            const sidebarOverlay = document.getElementById('sidebar-overlay');
+            const openBtn = document.getElementById('sidebar-open-btn');
+            const closeBtn = document.getElementById('sidebar-close-btn');
+
+            function openSidebar() {
+                sidebar.classList.add('active');
+                sidebarOverlay.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeSidebar() {
+                sidebar.classList.remove('active');
+                sidebarOverlay.classList.remove('active');
+                document.body.style.overflow = '';
+            }
+
+            if (openBtn) openBtn.addEventListener('click', openSidebar);
+            if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
+            if (sidebarOverlay) sidebarOverlay.addEventListener('click', closeSidebar);
+
+            /* 4. NAVEGACIÓN POR PESTAÑAS */
+            const tabLinks = document.querySelectorAll('.tab-link');
+            const tabPanels = document.querySelectorAll('.tab-panel');
+            const pageTitle = document.getElementById('page-title');
+
+            const titulos = {
+                'tab-vision': 'Centro de Cuenta',
+                'tab-cuenta': 'Mi Cuenta',
+                'tab-pedidos': 'Mis Pedidos',
+                'tab-manual': 'Manual de Usuario',
+                'tab-soporte': 'Soporte y Ayuda'
+            };
+
+            function switchTab(tabId) {
+                tabLinks.forEach(l => l.classList.toggle('active', l.dataset.tab === tabId));
+                tabPanels.forEach(p => p.classList.toggle('active', p.id === tabId));
+                pageTitle.textContent = titulos[tabId] || 'Centro de Cuenta';
+                closeSidebar();
+            }
+
+            tabLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    switchTab(this.dataset.tab);
+                });
+            });
+
+            document.querySelectorAll('.jump-tab').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    switchTab(this.dataset.target);
+                });
+            });
+
+            /* 5. CARGAR PEDIDOS FILTRADOS POR CUENTA (ENTREGA EN 2 SEMANAS) */
+            const todosLosPedidos = JSON.parse(localStorage.getItem('telly_pedidos')) || [];
+            const pedidos = todosLosPedidos.filter(p => p.correo && p.correo.toLowerCase() === sesion.email.toLowerCase());
+            const totalUnidades = pedidos.reduce((acc, p) => acc + (p.cantidad || 1), 0);
+
+            document.getElementById('sidebar-orders-count').textContent = pedidos.length;
+            document.getElementById('stat-total-orders').textContent = pedidos.length;
+            document.getElementById('stat-total-units').textContent = totalUnidades;
+
+            const fechaEntrega = new Date();
+            fechaEntrega.setDate(fechaEntrega.getDate() + 14);
+            const entregaTexto = fechaEntrega.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+
+            const quickSummary = document.getElementById('quick-order-summary');
+            const ordersContainer = document.getElementById('orders-list-container');
+            const clearOrdersBtn = document.getElementById('clear-orders-btn');
+
+            if (pedidos.length === 0) {
+                ordersContainer.innerHTML = `
+                    <div class="empty-state">
+                        <p style="margin-bottom: 16px;">Aún no tienes pedidos registrados con el correo <strong>${sesion.email}</strong>.</p>
+                        <a href="compra.html" class="btn-action">Adquirir mi Telly</a>
+                    </div>
+                `;
+            } else {
+                clearOrdersBtn.style.display = 'inline-block';
+                const ultimo = pedidos[0];
+                quickSummary.innerHTML = `Último pedido: <strong>#${ultimo.id}</strong> (${ultimo.cantidad} u.).<br>En fabricación — entrega estimada en <strong>2 semanas</strong>.`;
+
+                ordersContainer.innerHTML = pedidos.map(p => `
+                    <div class="order-item">
+                        <div class="order-left">
+                            <img src="${p.imagen || 'Imagenes/RENDER_FRENTE.png'}" alt="${p.producto}">
+                            <div class="order-meta">
+                                <h4>${p.producto} <span style="color: var(--card-blue); font-size: 0.85rem;">#${p.id}</span></h4>
+                                <p>Cantidad: <strong>${p.cantidad}</strong> · Cliente: ${p.cliente}</p>
+                                <p>Fecha de pedido: ${p.fecha} · Envío a: ${p.direccion}</p>
+                                <span class="delivery-note">⏳ En fabricación (2 semanas) · Entrega est.: ${entregaTexto}</span>
+                            </div>
+                        </div>
+                        <div class="order-right">
+                            <div class="order-price">$${Number(p.total).toLocaleString('es-MX')} MXN</div>
+                            <span class="status-badge">Pedido confirmado</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Botón para limpiar únicamente los pedidos de la cuenta activa
+            clearOrdersBtn.addEventListener('click', function() {
+                const restantes = todosLosPedidos.filter(p => !p.correo || p.correo.toLowerCase() !== sesion.email.toLowerCase());
+                localStorage.setItem('telly_pedidos', JSON.stringify(restantes));
+                location.reload();
+            });
+
+            /* 6. CHAT DE SOPORTE SIMULADO */
+            const chatMessages = document.getElementById('chat-messages');
+            const chatForm = document.getElementById('chat-form');
+            const chatInput = document.getElementById('chat-input');
+
+            function getBotReply(text) {
+                const msg = text.toLowerCase();
+                if (msg.includes('tarda') || msg.includes('envio') || msg.includes('envío') || msg.includes('pedido') || msg.includes('semana')) {
+                    return 'Cada soporte Telly se imprime en 3D bajo pedido para asegurar la mejor calidad. Por eso tu envío tarda aproximadamente 2 semanas en llegar a tu domicilio. 📦';
+                }
+                if (msg.includes('ipad') || msg.includes('vincul') || msg.includes('configur')) {
+                    return 'Para vincular tu iPad: 1) Registra el código del empaque, 2) Inicia sesión en tu celular parental y 3) Escanea el código QR desde la app del iPad. Puedes ver los detalles en la pestaña "Manual de Usuario". 📖';
+                }
+                if (msg.includes('codigo') || msg.includes('código') || msg.includes('empaque') || msg.includes('caja')) {
+                    return 'El código de producto (formato TLY-XXXX) viene impreso en la tarjeta de bienvenida dentro de la caja de tu Telly. Si se extravió, envíanos tu número de orden para reemitirlo. 🔑';
+                }
+                if (msg.includes('garantia') || msg.includes('garantía') || msg.includes('devolucion') || msg.includes('devolución')) {
+                    return 'Cuentas con 30 días de devoluciones fáciles y garantía contra defectos de fabricación en tu base impresa en 3D. 🛡️';
+                }
+                return '¡Gracias por escribirnos! Un especialista de Telly revisará tu mensaje y te responderá al correo ' + sesion.email + '. Mientras tanto, puedes consultar el Manual de Usuario o el estado de tus pedidos. 🌙';
+            }
+
+            function sendMessage(text) {
+                if (!text.trim()) return;
+                const userDiv = document.createElement('div');
+                userDiv.className = 'msg user';
+                userDiv.textContent = text;
+                chatMessages.appendChild(userDiv);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                setTimeout(() => {
+                    const botDiv = document.createElement('div');
+                    botDiv.className = 'msg bot';
+                    botDiv.textContent = getBotReply(text);
+                    chatMessages.appendChild(botDiv);
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                }, 600);
+            }
+
+            chatForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                sendMessage(chatInput.value);
+                chatInput.value = '';
+            });
+
+            document.querySelectorAll('.quick-chip').forEach(chip => {
+                chip.addEventListener('click', function() {
+                    sendMessage(this.textContent);
+                });
+            });
+        });
+    </script>
+</body>
+</html>

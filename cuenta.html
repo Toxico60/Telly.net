@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Cuenta - Telly</title>
+    <link href="https://fonts.googleapis.com/css2?family=Coiny&family=Comfortaa:wght@400;600;700&display=swap" rel="stylesheet">
+    <script>
+        // Si ya existe una sesión guardada, pasa directo al panel sin mostrar el login
+        if (localStorage.getItem('telly_sesion')) {
+            window.location.href = 'panel.html';
+        }
+    </script>
+    <style>
+        :root {
+            --bg-dark: #2E3F55;
+            --accent-blue: #C6D9E4;
+            --card-blue: #4F7C8C;
+            --text-light: #F1ECE6;
+            --font-title: 'Coiny', cursive;
+            --font-body: 'Comfortaa', sans-serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background-color: var(--text-light);
+            color: var(--bg-dark);
+            line-height: 1.6;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        h1, h2, h3 {
+            font-family: var(--font-title);
+            font-weight: normal;
+        }
+
+        /* --- Navbar (Escritorio intacto, z-index 1000 para quedar sobre el overlay) --- */
+        nav {
+            background-color: var(--bg-dark);
+            padding: 15px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+        }
+
+        .nav-links a {
+            color: var(--text-light);
+            text-decoration: none;
+            margin-left: 25px;
+            font-weight: 700;
+            font-size: 14px;
+            transition: color 0.3s;
+        }
+
+        .nav-links a:hover {
+            color: var(--accent-blue);
+        }
+
+        .btn-nav {
+            background-color: var(--accent-blue);
+            color: var(--bg-dark) !important;
+            padding: 10px 24px;
+            border-radius: 20px;
+            font-family: var(--font-title);
+            font-size: 16px;
+            transition: transform 0.2s;
+        }
+
+        .btn-nav:hover {
+            transform: scale(1.05);
+        }
+
+        /* Elementos del menú móvil ocultos por defecto en escritorio */
+        .menu-toggle, .drawer-close, .nav-overlay { display: none; }
+
+        /* --- Account Layout --- */
+        .account-wrapper {
+            flex-grow: 1;
+            display: flex;
+            background-color: var(--text-light);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .account-image-side {
+            flex: 1;
+            position: relative;
+        }
+
+        .account-image-side img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* Capa de color semitransparente para unificar con la marca */
+        .image-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to right, rgba(46, 63, 85, 0.2), rgba(46, 63, 85, 0.6));
+            z-index: 1;
+        }
+
+        .account-form-side {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 40px 20px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .login-card {
+            background-color: white;
+            padding: 50px 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(46, 63, 85, 0.08);
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+        }
+
+        .login-card h2 {
+            color: var(--bg-dark);
+            font-size: 2.2rem;
+            margin-bottom: 10px;
+        }
+
+        .login-card p {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+        }
+
+        .form-group {
+            text-align: left;
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 700;
+            color: var(--bg-dark);
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-family: var(--font-body);
+            font-size: 1rem;
+            transition: border-color 0.3s;
+            background-color: #fafafa;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--card-blue);
+            background-color: white;
+        }
+
+        .btn-login {
+            width: 100%;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            border: none;
+            padding: 14px;
+            border-radius: 10px;
+            font-family: var(--font-title);
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s;
+            margin-top: 10px;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-login:hover {
+            background-color: var(--card-blue);
+            transform: translateY(-2px);
+        }
+
+        .login-links {
+            margin-top: 20px;
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .login-links a {
+            color: var(--card-blue);
+            text-decoration: none;
+            font-weight: 700;
+            transition: color 0.2s;
+        }
+
+        .login-links a:hover {
+            color: var(--bg-dark);
+        }
+
+        /* --- Footer --- */
+        footer {
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            text-align: center;
+            padding: 40px 5%;
+            font-size: 0.9rem;
+            border-top: 1px solid rgba(241, 236, 230, 0.1);
+            position: relative;
+            z-index: 2;
+        }
+
+        /* =========================================
+           DISEÑO RESPONSIVO: FONDO DIFUMINADO (OPCIÓN 1)
+           ========================================= */
+        @media (max-width: 899px) {
+            .account-image-side {
+                position: absolute;
+                inset: 0;
+                z-index: 1;
+            }
+
+            .account-image-side img {
+                filter: blur(6px);
+                transform: scale(1.08);
+            }
+
+            .image-overlay {
+                background: rgba(46, 63, 85, 0.55);
+            }
+
+            .account-form-side {
+                z-index: 2;
+                padding: 50px 20px;
+            }
+
+            .login-card {
+                padding: 40px 28px;
+                box-shadow: 0 15px 35px rgba(15, 23, 34, 0.35);
+            }
+        }
+
+        /* =========================================
+           MENÚ LATERAL MÓVIL (DRAWER)
+           ========================================= */
+        @media (max-width: 768px) {
+            .menu-toggle {
+                display: block;
+                background: none;
+                border: none;
+                color: var(--text-light);
+                font-size: 30px;
+                cursor: pointer;
+                line-height: 1;
+                padding: 5px;
+            }
+
+            .nav-overlay {
+                display: block;
+                position: fixed;
+                inset: 0;
+                background-color: rgba(15, 23, 34, 0.65);
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.3s ease;
+                z-index: 900;
+            }
+
+            .nav-overlay.active {
+                opacity: 1;
+                pointer-events: auto;
+            }
+
+            .nav-links {
+                position: fixed;
+                top: 0;
+                right: -300px;
+                width: 275px;
+                height: 100vh;
+                background-color: var(--bg-dark);
+                flex-direction: column;
+                align-items: flex-start;
+                padding: 80px 30px 40px;
+                gap: 22px;
+                box-shadow: -10px 0 30px rgba(0, 0, 0, 0.4);
+                transition: right 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+                z-index: 1001;
+            }
+
+            .nav-links.active {
+                right: 0;
+            }
+
+            .drawer-close {
+                display: block;
+                position: absolute;
+                top: 20px;
+                right: 22px;
+                background: none;
+                border: none;
+                color: var(--accent-blue);
+                font-size: 28px;
+                cursor: pointer;
+                line-height: 1;
+            }
+
+            .nav-links a {
+                margin-left: 0;
+                font-size: 16px;
+                width: 100%;
+                padding-bottom: 12px;
+                border-bottom: 1px solid rgba(241, 236, 230, 0.15);
+            }
+
+            .nav-links a.btn-nav {
+                border-bottom: none;
+                text-align: center;
+                margin-top: 10px;
+                padding: 12px 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Fondo oscuro detrás del menú en móvil -->
+    <div class="nav-overlay" id="nav-overlay"></div>
+
+    <!-- Navbar -->
+    <nav>
+        <a href="index.html" class="logo-container">
+            <img src="Imagenes/Isotipo Telly.png" alt="Isotipo Telly" style="object-fit: contain; width: 45px; height: 45px;" onerror="this.onerror=null; this.src='Imagenes/Isotipo Telly.jpeg';">
+            <span style="font-family: var(--font-title); font-size: 24px; color: var(--text-light); letter-spacing: 2px;">TELLY</span>
+        </a>
+
+        <!-- Botón para abrir menú en celulares -->
+        <button class="menu-toggle" id="menu-toggle" aria-label="Abrir menú">☰</button>
+        
+        <div class="nav-links" id="nav-links">
+            <!-- Botón para cerrar menú dentro del panel móvil -->
+            <button class="drawer-close" id="drawer-close" aria-label="Cerrar menú">✕</button>
+
+            <a href="index.html#como-funciona">Cómo funciona</a>
+            <a href="index.html#beneficios">Beneficios</a>
+            <a href="equipo.html">Equipo</a>
+            <a href="cuenta.html" style="color: var(--accent-blue);">Mi Cuenta</a>
+            <a href="compra.html" class="btn-nav">Adquiere Telly</a>
+        </div>
+    </nav>
+
+    <!-- Layout Dividido (Imagen Izquierda / Formulario Derecha en escritorio; Fondo difuminado en móvil) -->
+    <div class="account-wrapper">
+        
+        <!-- Imagen Lifestyle -->
+        <div class="account-image-side">
+            <div class="image-overlay"></div>
+            <img src="Imagenes/NIÑO_DORMIDO_TELLY.png" alt="Niño durmiendo relajado con Telly" onerror="this.onerror=function(){this.onerror=null; this.src='Imagenes/NIÑO_DORMIDO_TELLY.jpg';}; this.src='Imagenes/NIÑO_DORMIDO_TELLY.jpeg';">
+        </div>
+
+        <!-- Formulario de Login -->
+        <div class="account-form-side">
+            <div class="login-card">
+                <h2>Bienvenido</h2>
+                <p>Ingresa para administrar el descanso de tus pequeños.</p>
+                
+                <form id="login-form">
+                    <div class="form-group">
+                        <label for="email">Correo Electrónico</label>
+                        <input type="email" id="email" placeholder="tu@correo.com" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="password">Contraseña</label>
+                        <input type="password" id="password" placeholder="••••••••" required>
+                    </div>
+                    
+                    <button type="submit" class="btn-login">Entrar</button>
+                </form>
+
+                <div class="login-links">
+                    <a href="#">¿Olvidaste tu contraseña?</a>
+                    <a href="#">Crear cuenta</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div style="margin-bottom: 20px;">
+            <img src="Imagenes/Isotipo Telly.png" alt="Isotipo Telly" style="object-fit: contain; width: 30px; height: 30px; vertical-align: middle; margin-right: 10px;" onerror="this.onerror=null; this.src='Imagenes/Isotipo Telly.jpeg';">
+            <span style="font-family: var(--font-title); font-size: 20px; letter-spacing: 1px; vertical-align: middle;">TELLY</span>
+        </div>
+        <p>Menos pantallas, más sueños.</p>
+        <div style="margin-top: 20px;">
+            <a href="equipo.html" style="color: var(--text-light); text-decoration: none; margin: 0 10px; font-size: 14px;">Equipo</a>
+            <a href="compra.html" style="color: var(--text-light); text-decoration: none; margin: 0 10px; font-size: 14px;">Adquiere Telly</a>
+        </div>
+        <p style="margin-top: 20px; opacity: 0.6; font-size: 12px;">© 2026 Telly. Todos los derechos reservados.</p>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            /* 1. MENÚ LATERAL MÓVIL (DRAWER) */
+            const menuToggle = document.getElementById('menu-toggle');
+            const drawerClose = document.getElementById('drawer-close');
+            const navLinks = document.getElementById('nav-links');
+            const navOverlay = document.getElementById('nav-overlay');
+
+            function openDrawer() {
+                navLinks.classList.add('active');
+                navOverlay.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeDrawer() {
+                navLinks.classList.remove('active');
+                navOverlay.classList.remove('active');
+                document.body.style.overflow = '';
+            }
+
+            if (menuToggle) menuToggle.addEventListener('click', openDrawer);
+            if (drawerClose) drawerClose.addEventListener('click', closeDrawer);
+            if (navOverlay) navOverlay.addEventListener('click', closeDrawer);
+
+            if (navLinks) {
+                navLinks.querySelectorAll('a').forEach(link => {
+                    link.addEventListener('click', closeDrawer);
+                });
+            }
+
+            /* 2. GUARDAR SESIÓN AL INICIAR */
+            const loginForm = document.getElementById('login-form');
+            if (loginForm) {
+                loginForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    const email = document.getElementById('email').value.trim();
+                    const nombreBase = email.split('@')[0];
+
+                    const sesion = {
+                        email: email,
+                        nombre: nombreBase.charAt(0).toUpperCase() + nombreBase.slice(1),
+                        fechaIngreso: new Date().toISOString()
+                    };
+
+                    localStorage.setItem('telly_sesion', JSON.stringify(sesion));
+                    window.location.href = 'panel.html';
+                });
+            }
+        });
+    </script>
+</body>
+</html>
